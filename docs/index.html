@@ -82,10 +82,17 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
 #card { background:#000; overflow:hidden; }
 #bg { position:absolute; inset:-40px; background:center/cover; filter:blur(24px) brightness(.45); }
 #pic { position:absolute; top:3vh; left:10vw; width:80vw; height:70vh; object-fit:contain; }
-#name { position:absolute; bottom:3vh; left:10vw; right:10vw; text-align:center; font-size:clamp(28px, 13vh, 72px); font-weight:900; line-height:1.1; text-shadow:0 3px 14px #000, 0 0 4px #000; }
+#name { position:absolute; bottom:3vh; left:10vw; right:10vw; text-align:center; font-size:clamp(28px, min(13vh, 11vw), 72px); font-weight:900; line-height:1.1; text-shadow:0 3px 14px #000, 0 0 4px #000; }
 #catname { position:absolute; top:12px; right:14px; font-size:13px; padding:5px 12px; border-radius:999px; background:rgba(0,0,0,.5); }
 #timer { position:absolute; top:10px; left:50%; transform:translateX(-50%); font-size:clamp(20px, 8vh, 40px); font-weight:900; padding:2px 18px; border-radius:999px; background:rgba(0,0,0,.55); direction:ltr; }
 #timer.low { background:#dc2626; }
+.chal { font-size:clamp(17px, 6vh, 28px); font-weight:900; line-height:1.2; color:#15112a; background:linear-gradient(90deg,var(--a2),#ffe08a); padding:6px 18px; border-radius:16px; }
+.chal:empty { display:none; }
+#count .chal { margin-top:2vh; max-width:86vw; }
+#card .chal { position:absolute; top:calc(20px + clamp(26px, 10vh, 54px)); left:50%; transform:translateX(-50%); width:max-content; max-width:76vw; text-align:center; box-shadow:0 4px 18px rgba(0,0,0,.6); }
+@media (orientation:landscape) {  /* beside the picture, not over the face */
+  #card .chal { top:48px; right:14px; left:auto; transform:none; max-width:24vw; font-size:clamp(15px, 5vh, 26px); padding:6px 12px; }
+}
 .zone { position:absolute; top:0; bottom:0; width:50%; display:flex; align-items:center; direction:ltr; }
 #zOk { right:0; justify-content:flex-end; }
 #zSkip { left:0; justify-content:flex-start; }
@@ -132,6 +139,7 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
   <label>ספירה לאחור לפני הקלף <b id="prepVal"></b></label>
   <div class="slider"><button data-for="prep" data-step="-1">−</button><input type="range" id="prep" min="1" max="15" step="1"><button data-for="prep" data-step="1">+</button></div>
   <label class="check"><span>🔞 מצב 18+<small>מוסיף קלפים גסים ומביכים לקטגוריות</small></span><input type="checkbox" id="nsfw"></label>
+  <label class="check"><span>🎭 אתגרים מצחיקים<small>חלק מהקלפים יגיעו עם משימה למי שמסביר: בלחישה, בשירה, כמו סבתא...</small></span><input type="checkbox" id="fun"></label>
   <button class="btn" autofocus onclick="$('settings').close()">שמור</button>
 </div></dialog>
 
@@ -160,6 +168,7 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
   <button class="x" onclick="goBack()">✕</button>
   <p>שימו את הטלפון על המצח!</p>
   <div id="num"></div>
+  <div class="chal"></div>
 </section>
 
 <section id="card" class="screen">
@@ -168,6 +177,7 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
   <div id="name"></div>
   <div id="catname"></div>
   <div id="timer"></div>
+  <div class="chal"></div>
   <div class="zone" id="zSkip"><b>✗<br>דלג</b></div>
   <div class="zone" id="zOk"><b>✓<br>ניחש!</b></div>
   <button class="x" onclick="goBack()">✕</button>
@@ -188,21 +198,30 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
 <script type="module" src="room.js"></script>
 <script>
 const GRACE_MS = 800;   // ignore taps right after the card appears (bumps while lifting)
-const VERDICTS = { ok: 'ניחשתם! 🎉', skip: 'דילגתם', time: 'נגמר הזמן! ⏰' };
+const VERDICTS = {
+  ok: ['ניחשתם! 🎉', 'תותחים! 💥', 'וואלה, גאונים! 🧠', 'סבתא גאה בכם! 👵', 'אין, אין עליכם! 🔥', 'חבל על הזמן! 🤩', 'אש! שרפתם! 🧯'],
+  skip: ['דילגתם 🙄', 'ברחתם, אה? 🏃', 'נו באמת... 🤦', 'סבתא שלי הייתה יודעת 👵', 'לא נורא, אף אחד לא ראה 🙈', 'יאללה, הבא בתור 🥱'],
+  time: ['נגמר הזמן! ⏰', 'נרדמתם? 😴', 'הלך עליכם ⌛', 'הפקק באיילון זז מהר יותר 🚗'],
+};
+// Title on the result screen by number of correct guesses in the round, highest first.
+const RANKS = [[20, 'ראש הממשלה 👑'], [15, 'אגדה מהלכת 🦄'], [10, 'גאון הדור 🧠'], [7, 'תותח על 💥'], [4, 'אלוף השכונה 💪'], [2, 'מתחיל להתחמם 🔥'], [1, 'טירון 🪖'], [0, 'אפס ביחסי אנוש 🥚']];
+// Funny rules for the friends who describe the card; shown on about half of the cards.
+const CHALLENGES = ['רק בפנטומימה, בלי מילים! 🤐', 'רק בלחישה 🤫', 'רק בשירה 🎤', 'כמו שדרן כדורגל ⚽', 'כמו סבתא דואגת 👵', 'כמו מוכר בשוק 🍉',
+  'כמו קריין חדשות 📺', 'כמו רס"ר שצועק 🪖', 'כמו מענה קולי: "לרמז הקישו 1" ☎️', 'כל אחד אומר רק מילה אחת ☝️', 'רק בשאלות ❓', 'בבכי קורע לב 😭',
+  'תוך כדי ריקוד 💃', 'בהילוך איטי 🐢', 'רק בקולות של חיות 🐔', 'עם הלשון בחוץ 👅', 'רק באנגלית של ישראלים 🇬🇧', 'רק בג׳יבריש 👽',
+  'על רגל אחת 🦩', 'כל משפט נגמר ב"אחי" 🤙', 'רק מה שזה לא 🙃', 'בחרוזים 🎶', 'במבטא צרפתי 🥖', 'כאילו זה סוד מדינה 🕵️', 'בלי לחייך בכלל! 😐'];
 
 const $ = id => document.getElementById(id);
 const fmt = s => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
-let cfg = { sel: [], time: 0, prep: 5, nsfw: false };  // time: seconds per card (0 = unlimited), prep: countdown before the card
+let cfg = { sel: [], time: 0, prep: 5, nsfw: false, fun: true };  // time: seconds per card (0 = unlimited), prep: countdown before the card, fun: CHALLENGES
 try { Object.assign(cfg, JSON.parse(localStorage.guessit || '{}')); } catch {}
 // In a room, the room admin's settings replace this phone's own (kept aside in `own`) until leaving the room.
 let own = null, lockedBy = null;
 const saveCfg = () => { try { localStorage.guessit = JSON.stringify(own || cfg); } catch {} };
 function roomLock(settings, admin, keep) {  // keep: becoming the admin, so the room's current settings become this phone's own
-  const before = JSON.stringify(cfg);
   if (settings) { own ||= { ...cfg, sel: [...cfg.sel] }; Object.assign(cfg, settings); }
   else if (own) { if (!keep) Object.assign(cfg, own); own = null; }
   lockedBy = settings ? admin : null;
-  if (JSON.stringify(cfg) !== before) deck = [];
   for (const k of ['time', 'prep']) $(k).value = cfg[k];
   $('nsfw').checked = cfg.nsfw;
   refresh();
@@ -262,6 +281,8 @@ heartbeat();
 // ---------- home ----------
 const selected = () => CATEGORIES.filter(c => cfg.sel.includes(c.id));
 const pool = c => c.items.filter(i => cfg.nsfw || !i.nsfw);
+// All cards of the selected categories; a card that is in two of them (e.g. celebs and Israeli celebs) counts once.
+const cards = () => [...new Map(selected().flatMap(c => pool(c).map(i => [i.name, { ...i, cat: c.name }]))).values()];
 
 for (const c of CATEGORIES) {
   const b = document.createElement('button');
@@ -286,7 +307,9 @@ document.querySelectorAll('.slider button').forEach(b => b.onclick = () => {
   r.oninput();
 });
 $('nsfw').checked = cfg.nsfw;
-$('nsfw').onchange = () => { cfg.nsfw = $('nsfw').checked; deck = []; refresh(); };
+$('nsfw').onchange = () => { cfg.nsfw = $('nsfw').checked; refresh(); };
+$('fun').checked = cfg.fun;
+$('fun').onchange = () => { cfg.fun = $('fun').checked; if (own) own.fun = cfg.fun; saveCfg(); };  // each phone's own choice, also in a room
 $('settings').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };  // click outside = save & close
 $('all').onclick = () => {
   if (lockedBy) return $('roomDlg').showModal();
@@ -300,7 +323,7 @@ if (!matchMedia('(display-mode: fullscreen), (display-mode: standalone)').matche
   addEventListener('click', () => { try { document.documentElement.requestFullscreen().catch(() => {}); } catch {} }, { once: true });
 $('start').onclick = () => {
   keepAwake();
-  stats = { ok: 0, skip: 0 }; deck = [];
+  stats = { ok: 0, skip: 0, streak: 0 };
   window.room?.round();
   track(['rounds', cfg.nsfw ? 'rounds_nsfw' : 'rounds_clean', cfg.time ? 'rounds_timed' : 'rounds_free', ...cfg.sel.map(id => 'cats.' + id)], ['rounds']);
   next();
@@ -313,7 +336,7 @@ async function keepAwake() { try { wakeLock = await navigator.wakeLock.request('
 document.addEventListener('visibilitychange', () => { if (wakeLock && document.visibilityState === 'visible') keepAwake(); });
 
 function refresh() {
-  const sel = selected(), n = sel.reduce((s, c) => s + pool(c).length, 0);
+  const sel = selected(), n = cards().length;
   document.querySelectorAll('.cat').forEach((b, i) => {
     b.classList.toggle('on', cfg.sel.includes(b.dataset.id));
     b.querySelector('small').textContent = `${pool(CATEGORIES[i]).length} קלפים`;
@@ -323,7 +346,7 @@ function refresh() {
   $('prepVal').textContent = `${cfg.prep} שנ׳`;
   $('setBtn').textContent = `⏱ ${cfg.time ? fmt(cfg.time) : 'ללא הגבלה'}${cfg.nsfw ? ' · 🔞' : ''}`;
   $('all').textContent = lockedBy ? `👑 ${lockedBy} בוחר/ת` : sel.length === CATEGORIES.length ? 'נקה הכל' : 'בחר הכל';
-  for (const el of document.querySelectorAll('#settings input, .slider button')) el.disabled = !!lockedBy;
+  for (const el of document.querySelectorAll('#settings input:not(#fun), .slider button')) el.disabled = !!lockedBy;
   $('lockMsg').hidden = !lockedBy;
   $('lockMsg').textContent = `👑 ${lockedBy} מנהל/ת את החדר וקובע/ת את ההגדרות והקטגוריות.`;
   window.room?.settings({ sel: cfg.sel, time: cfg.time, prep: cfg.prep, nsfw: cfg.nsfw });
@@ -334,18 +357,26 @@ function refresh() {
 refresh();
 
 // ---------- game ----------
-let deck = [], cur, stats, shownAt = 0, timers = [];
+let cur, stats, shownAt = 0, timers = [];
 const stopTimers = () => { timers.forEach(clearTimeout); timers = []; }; // clearTimeout also clears intervals (shared timer list per HTML spec)
 const show = id => document.querySelectorAll('.screen').forEach(s => s.classList.toggle('on', s.id === id));
 
-function shuffle(a) {
-  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
-  return a;
-}
+const pick = a => a[Math.floor(Math.random() * a.length)];
 
+// Cards already shown, by name: they don't come back (also in later rounds) until every selected card was shown.
+let seen = new Set();
+try { seen = new Set(JSON.parse(localStorage.guessitSeen || '[]')); } catch {}
 function draw() {
-  if (!deck.length) deck = shuffle(selected().flatMap(c => pool(c).map(i => ({ ...i, cat: c.name }))));
-  return deck.pop();
+  const all = cards();
+  let fresh = all.filter(i => !seen.has(i.name));
+  if (!fresh.length) {
+    all.forEach(i => seen.delete(i.name));
+    fresh = all.length > 1 ? all.filter(i => i.name !== cur?.name) : all;
+  }
+  const card = pick(fresh);
+  if (card) seen.add(card.name);
+  try { localStorage.guessitSeen = JSON.stringify([...seen]); } catch {}
+  return card;
 }
 
 function next() {
@@ -356,6 +387,8 @@ function next() {
   $('bg').style.backgroundImage = `url("${cur.img}")`;
   $('name').textContent = $('rname').textContent = cur.name;
   $('catname').textContent = cur.cat;
+  const chal = cfg.fun && Math.random() < 0.5 ? pick(CHALLENGES) : '';
+  document.querySelectorAll('.chal').forEach(el => el.textContent = chal && `🎭 ${chal}`);
   show('count');
   let n = cfg.prep;
   (function tick() {
@@ -392,14 +425,14 @@ function finish(kind) {
   const secs = (Date.now() - shownAt) / 1000;
   $('took').textContent = `⏱ ${secs < 60 ? secs.toFixed(1) + ' שניות' : fmt(Math.round(secs)) + ' דקות'}`;
   track(['res_' + kind, ...(kind === 'ok' ? ['t' + [60, 30, 20, 10, 5, 0].find(b => secs >= b)] : [])]);
-  if (kind === 'ok') stats.ok++; else stats.skip++;
+  if (kind === 'ok') { stats.ok++; stats.streak++; } else { stats.skip++; stats.streak = 0; }
   window.room?.result(kind, secs, stats.ok);
   if (kind === 'ok') { beep(660, 140); beep(990, 260, 'sine', 0.25, 0.13); buzz(80); }
-  else if (kind === 'skip') { beep(330, 220, 'triangle'); buzz(60); }
+  else if (kind === 'skip') { [311, 294, 277, 262].forEach((f, i) => beep(f, i === 3 ? 700 : 260, 'sawtooth', 0.12, i * 0.28)); buzz(60); }  // sad trombone
   else { beep(220, 600, 'sawtooth', 0.15); buzz([200, 100, 200]); }
   $('result').dataset.kind = kind;
-  $('verdict').textContent = VERDICTS[kind];
-  $('stats').textContent = `ניחושים נכונים: ${stats.ok}  ·  דילוגים: ${stats.skip}`;
+  $('verdict').textContent = stats.streak >= 3 ? `🔥 ${stats.streak} ברצף!` : pick(VERDICTS[kind]);
+  $('stats').textContent = `ניחושים נכונים: ${stats.ok}  ·  דילוגים: ${stats.skip}  ·  הדרגה שלכם: ${RANKS.find(([min]) => stats.ok >= min)[1]}`;
   show('result');
 }
 

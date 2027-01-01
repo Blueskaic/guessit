@@ -8,7 +8,10 @@ Tip: on iPhone use Share > Add to Home Screen (Android: menu > Add to Home scree
 ## How to play
 Pick one or more categories and a time limit, press start, put the phone on your forehead during the 5-second countdown.
 Others see the picture and the name. Tap the right half when you guess it, the left half to skip.
-The ⚙️ settings set the time per card, the countdown and 18+ mode (extra adult cards, and the game is renamed "אבטל הבולבול").
+The ⚙️ settings set the time per card, the countdown, 18+ mode (extra adult cards, and the game is renamed "אבטל הבולבול")
+and funny challenges (about half of the cards tell the friends how to describe: whispering, singing, like a worried grandma...).
+Cards don't repeat, also between rounds, until all the selected ones were shown.
+Israel-only categories (`il_...`) repeat some cards of the general ones; picking both counts each card once.
 
 ## Rooms (friends leaderboard)
 👥 on the home screen: one player opens a room and shares the 5-letter code or invite link, friends join with a name on their own phones.
@@ -23,7 +26,7 @@ https://blueskaic.github.io/guessit/analytics/ shows plays, visits, popular cate
 Counts are anonymous counters in Firestore (`stats/total`, plus `stats/dYYYYMMDD` per day); only the github.io site counts.
 
 ## Files
-- `content.json`: categories and items, `["Hebrew name", "English Wikipedia title"]` (prefix `he:` for a Hebrew Wikipedia title, optional 3rd value = direct image URL to force a picture). A category's `nsfw` list holds the 18+ cards.
+- `content.json`: categories and items, `["Hebrew name", "English Wikipedia title"]` (prefix `he:` for a Hebrew Wikipedia title, optional 3rd value = direct image URL to force a picture, or `emoji:🐔🎶` as the title for a card with emojis instead of a picture). A category's `nsfw` list holds the 18+ cards.
 - `fetch_images.py`: downloads missing pictures to `docs/img/` and regenerates `docs/cards.js` (needs Pillow)
 - `docs/index.html`: the whole game
 - `docs/analytics/index.html`: the stats page

@@ -3,7 +3,8 @@
 Usage: python fetch_images.py
 Only items without a downloaded picture are fetched, so re-running after editing content.json is cheap.
 Item format in content.json: ["Hebrew name", "English Wikipedia title"] or ["name", "he:Hebrew title"]
-or ["name", "title", "https://direct/image/url.jpg"] to force a specific picture.
+or ["name", "title", "https://direct/image/url.jpg"] to force a specific picture
+or ["name", "emoji:🐔🎶"] for a card with emojis instead of a picture (nothing to download).
 A category's optional "nsfw" list holds items shown only when 18+ mode is on.
 Delete a file from docs/img to re-fetch it.
 """
@@ -67,6 +68,15 @@ def fname(title):
     return hashlib.md5(title.encode()).hexdigest()[:12] + '.jpg'
 
 
+def img_src(title):
+    """What the game shows for an item, or None while its picture isn't downloaded."""
+    if title.startswith('emoji:'):
+        return 'data:image/svg+xml,' + urllib.parse.quote(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="720" height="320" viewBox="0 0 720 320">'
+            '<text x="360" y="225" font-size="170" text-anchor="middle">' + title[6:] + '</text></svg>')
+    return f'img/{fname(title)}' if (IMG / fname(title)).exists() else None
+
+
 def save(url, path):
     im = Image.open(io.BytesIO(get(url)))
     im.thumbnail((MAX, MAX))
@@ -83,8 +93,8 @@ def entries(c):
 def write_cards():
     cats = []
     for c in content:
-        items = [{'name': n, 'img': f'img/{fname(t)}', **({'nsfw': 1} if x else {})}
-                 for (n, t, *_), x in entries(c) if (IMG / fname(t)).exists()]
+        items = [{'name': n, 'img': img_src(t), **({'nsfw': 1} if x else {})}
+                 for (n, t, *_), x in entries(c) if img_src(t)]
         if items:
             cats.append({'id': c['id'], 'name': c['name'], 'cover': items[0]['img'], 'items': items})
     (ROOT / 'docs' / 'cards.js').write_text(
@@ -99,7 +109,7 @@ todo = {}  # lang -> {title without prefix: full title}
 for c in content:
     for (name, title, *direct), _ in entries(c):
         path = IMG / fname(title)
-        if path.exists():
+        if img_src(title):
             continue
         if direct:
             save(direct[0], path)

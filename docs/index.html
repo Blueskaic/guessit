@@ -138,7 +138,7 @@ dialog .btn { display:block; margin:16px auto 0; background:linear-gradient(90de
   <div class="slider"><button data-for="time" data-step="-5">−</button><input type="range" id="time" min="0" max="300" step="5"><button data-for="time" data-step="5">+</button></div>
   <label>ספירה לאחור לפני הקלף <b id="prepVal"></b></label>
   <div class="slider"><button data-for="prep" data-step="-1">−</button><input type="range" id="prep" min="1" max="15" step="1"><button data-for="prep" data-step="1">+</button></div>
-  <label class="check"><span>🔞 מצב 18+<small>מוסיף קלפים גסים ומביכים לקטגוריות</small></span><input type="checkbox" id="nsfw"></label>
+  <label class="check"><span>🔞 מצב 18+<small>מוסיף קלפים גסים ומביכים וקטגוריות 🔞 (בלי עירום)</small></span><input type="checkbox" id="nsfw"></label>
   <label class="check"><span>🎭 אתגרים מצחיקים<small>חלק מהקלפים יגיעו עם משימה למי שמסביר: בלחישה, בשירה, כמו סבתא...</small></span><input type="checkbox" id="fun"></label>
   <button class="btn" autofocus onclick="$('settings').close()">שמור</button>
 </div></dialog>
@@ -279,8 +279,9 @@ heartbeat();
 }
 
 // ---------- home ----------
-const selected = () => CATEGORIES.filter(c => cfg.sel.includes(c.id));
 const pool = c => c.items.filter(i => cfg.nsfw || !i.nsfw);
+const available = () => CATEGORIES.filter(c => pool(c).length);  // without the 18+ only categories when 18+ is off
+const selected = () => available().filter(c => cfg.sel.includes(c.id));
 // All cards of the selected categories; a card that is in two of them (e.g. celebs and Israeli celebs) counts once.
 const cards = () => [...new Map(selected().flatMap(c => pool(c).map(i => [i.name, { ...i, cat: c.name }]))).values()];
 
@@ -313,7 +314,7 @@ $('fun').onchange = () => { cfg.fun = $('fun').checked; if (own) own.fun = cfg.f
 $('settings').onclick = e => { if (e.target === e.currentTarget) e.currentTarget.close(); };  // click outside = save & close
 $('all').onclick = () => {
   if (lockedBy) return $('roomDlg').showModal();
-  cfg.sel = selected().length === CATEGORIES.length ? [] : CATEGORIES.map(c => c.id);
+  cfg.sel = selected().length === available().length ? [] : available().map(c => c.id);
   refresh();
 };
 // Full screen hides the URL bar on Android, but Chrome then shows its own "to exit full screen..." notice for a few
@@ -325,7 +326,7 @@ $('start').onclick = () => {
   keepAwake();
   stats = { ok: 0, skip: 0, streak: 0 };
   window.room?.round();
-  track(['rounds', cfg.nsfw ? 'rounds_nsfw' : 'rounds_clean', cfg.time ? 'rounds_timed' : 'rounds_free', ...cfg.sel.map(id => 'cats.' + id)], ['rounds']);
+  track(['rounds', cfg.nsfw ? 'rounds_nsfw' : 'rounds_clean', cfg.time ? 'rounds_timed' : 'rounds_free', ...selected().map(c => 'cats.' + c.id)], ['rounds']);
   next();
   heartbeat();
 };
@@ -339,13 +340,15 @@ function refresh() {
   const sel = selected(), n = cards().length;
   document.querySelectorAll('.cat').forEach((b, i) => {
     b.classList.toggle('on', cfg.sel.includes(b.dataset.id));
-    b.querySelector('small').textContent = `${pool(CATEGORIES[i]).length} קלפים`;
+    const size = pool(CATEGORIES[i]).length;
+    b.hidden = !size;
+    b.querySelector('small').textContent = `${size} קלפים`;
   });
   document.title = $('logo').textContent = cfg.nsfw ? 'אבטל הבולבול' : 'GuessIt?';
   $('timeVal').textContent = cfg.time ? fmt(cfg.time) : 'ללא הגבלה';
   $('prepVal').textContent = `${cfg.prep} שנ׳`;
   $('setBtn').textContent = `⏱ ${cfg.time ? fmt(cfg.time) : 'ללא הגבלה'}${cfg.nsfw ? ' · 🔞' : ''}`;
-  $('all').textContent = lockedBy ? `👑 ${lockedBy} בוחר/ת` : sel.length === CATEGORIES.length ? 'נקה הכל' : 'בחר הכל';
+  $('all').textContent = lockedBy ? `👑 ${lockedBy} בוחר/ת` : sel.length === available().length ? 'נקה הכל' : 'בחר הכל';
   for (const el of document.querySelectorAll('#settings input:not(#fun), .slider button')) el.disabled = !!lockedBy;
   $('lockMsg').hidden = !lockedBy;
   $('lockMsg').textContent = `👑 ${lockedBy} מנהל/ת את החדר וקובע/ת את ההגדרות והקטגוריות.`;
